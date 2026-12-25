@@ -1,0 +1,1748 @@
+name: Build Telegram Download Manager APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate project files
+        run: |
+          set -euo pipefail
+          python3 << '___PY___'
+          import os, textwrap
+
+          files = {
+
+          "settings.gradle.kts": r"""
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google(); mavenCentral()
+                  maven { url = uri("https://jitpack.io") }
+              }
+          }
+          rootProject.name = "TelegramDownloadManager"
+          include(":app")
+          """,
+
+          "build.gradle.kts": r"""
+          plugins {
+              alias(libs.plugins.android.app) apply false
+              alias(libs.plugins.kotlin.android) apply false
+              alias(libs.plugins.kotlin.compose) apply false
+              alias(libs.plugins.ksp) apply false
+              alias(libs.plugins.hilt) apply false
+          }
+          """,
+
+          "gradle.properties": r"""
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          org.gradle.parallel=true
+          org.gradle.caching=true
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          """,
+
+          "gradle/libs.versions.toml": r"""
+          [versions]
+          agp = "8.5.2"
+          kotlin = "2.0.20"
+          ksp = "2.0.20-1.0.25"
+          hilt = "2.52"
+          composeBom = "2024.09.03"
+          nav = "2.8.1"
+          lifecycle = "2.8.6"
+          room = "2.6.1"
+          work = "2.9.1"
+          tdlibx = "1.8.21"
+          coil = "2.7.0"
+          datastore = "1.1.1"
+          security = "1.1.0-alpha06"
+
+          [libraries]
+          compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+          compose-ui = { module = "androidx.compose.ui:ui" }
+          compose-material3 = { module = "androidx.compose.material3:material3" }
+          compose-icons = { module = "androidx.compose.material:material-icons-extended" }
+          compose-tooling = { module = "androidx.compose.ui:ui-tooling" }
+          compose-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+          navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "nav" }
+          lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+          lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+          lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
+          activity-compose = { module = "androidx.activity:activity-compose", version = "1.9.2" }
+          core-ktx = { module = "androidx.core:core-ktx", version = "1.13.1" }
+          hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+          hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
+          hilt-nav = { module = "androidx.hilt:hilt-navigation-compose", version = "1.2.0" }
+          room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+          room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+          room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+          work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+          tdlibx = { module = "com.github.tdlibx:td", version.ref = "tdlibx" }
+          coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
+          datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+          security = { module = "androidx.security:security-crypto", version.ref = "security" }
+
+          [plugins]
+          android-app = { id = "com.android.application", version.ref = "agp" }
+          kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+          kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+          ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+          hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+          """,
+
+          ".gitignore": r"""
+          *.iml
+          .gradle/
+          /local.properties
+          /.idea/
+          .DS_Store
+          /build/
+          /captures/
+          .externalNativeBuild
+          .cxx
+          local.properties
+          *.jks
+          *.keystore
+          """,
+
+          "README.md": r"""
+          # Telegram Download Manager (TDM)
+
+          Professional Telegram file downloader — Kotlin + Compose + TDLib.
+
+          ## Setup
+          1. Get API ID + Hash from https://my.telegram.org
+          2. Push to GitHub → Actions → download APK
+          3. Install APK → enter API ID + Hash → phone → code
+          """,
+
+          "app/build.gradle.kts": r"""
+          plugins {
+              alias(libs.plugins.android.app)
+              alias(libs.plugins.kotlin.android)
+              alias(libs.plugins.kotlin.compose)
+              alias(libs.plugins.ksp)
+              alias(libs.plugins.hilt)
+          }
+
+          android {
+              namespace = "com.tdm.app"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.tdm.app"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0.0"
+                  vectorDrawables.useSupportLibrary = true
+              }
+              buildTypes {
+                  debug { isMinifyEnabled = false }
+                  release {
+                      isMinifyEnabled = false
+                      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+              buildFeatures { compose = true }
+              packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}") }
+          }
+
+          dependencies {
+              implementation(libs.core.ktx)
+              implementation(libs.activity.compose)
+              implementation(platform(libs.compose.bom))
+              implementation(libs.compose.ui)
+              implementation(libs.compose.material3)
+              implementation(libs.compose.icons)
+              implementation(libs.compose.tooling.preview)
+              debugImplementation(libs.compose.tooling)
+
+              implementation(libs.navigation.compose)
+              implementation(libs.lifecycle.viewmodel)
+              implementation(libs.lifecycle.runtime)
+              implementation(libs.lifecycle.service)
+
+              implementation(libs.hilt.android)
+              ksp(libs.hilt.compiler)
+              implementation(libs.hilt.nav)
+
+              implementation(libs.room.runtime)
+              implementation(libs.room.ktx)
+              ksp(libs.room.compiler)
+
+              implementation(libs.work.runtime)
+              implementation(libs.tdlibx)
+              implementation(libs.coil.compose)
+              implementation(libs.datastore)
+              implementation(libs.security)
+          }
+          """,
+
+          "app/proguard-rules.pro": r"""
+          -keep class org.drinkless.tdlib.** { *; }
+          -keep class com.tdm.app.data.tdlib.** { *; }
+          -dontwarn org.drinkless.**
+          """,
+
+          "app/src/main/AndroidManifest.xml": r"""
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+              <application
+                  android:name=".TdmApplication"
+                  android:allowBackup="true"
+                  android:icon="@drawable/ic_download"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.TDM">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:theme="@style/Theme.TDM">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".service.DownloadForegroundService"
+                      android:exported="false"
+                      android:foregroundServiceType="dataSync" />
+              </application>
+          </manifest>
+          """,
+
+          "app/src/main/res/values/colors.xml": r"""
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="royal_blue">#1A1BA8</color>
+              <color name="soft_lavender">#F3F5FC</color>
+              <color name="accent_cyan">#26C6DA</color>
+          </resources>
+          """,
+
+          "app/src/main/res/values/strings.xml": r"""
+          <resources>
+              <string name="app_name">TDM — Telegram Downloader</string>
+          </resources>
+          """,
+
+          "app/src/main/res/values/themes.xml": r"""
+          <resources xmlns:tools="http://schemas.android.com/tools">
+              <style name="Theme.TDM" parent="android:Theme.Material.Light.NoActionBar">
+                  <item name="android:statusBarColor" tools:targetApi="l">@color/royal_blue</item>
+                  <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+              </style>
+          </resources>
+          """,
+
+          "app/src/main/res/drawable/ic_download.xml": r"""
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#1A1BA8" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M50,25 h8 v35 h8 l-12,15 l-12,-15 h8 z M35,78 h38 v6 h-38 z"/>
+          </vector>
+          """,
+
+          "app/src/main/java/com/tdm/app/TdmApplication.kt": r"""
+          package com.tdm.app
+
+          import android.app.Application
+          import dagger.hilt.android.HiltAndroidApp
+
+          @HiltAndroidApp
+          class TdmApplication : Application()
+          """,
+
+          "app/src/main/java/com/tdm/app/MainActivity.kt": r"""
+          package com.tdm.app
+
+          import android.os.Bundle
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.activity.enableEdgeToEdge
+          import androidx.lifecycle.lifecycleScope
+          import com.tdm.app.domain.usecase.DownloadQueueManager
+          import com.tdm.app.presentation.navigation.AppNav
+          import com.tdm.app.presentation.theme.TDMTheme
+          import dagger.hilt.android.AndroidEntryPoint
+          import kotlinx.coroutines.launch
+          import javax.inject.Inject
+
+          @AndroidEntryPoint
+          class MainActivity : ComponentActivity() {
+              @Inject lateinit var queue: DownloadQueueManager
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  enableEdgeToEdge()
+                  lifecycleScope.launch { queue.recoverOnStartup() }
+                  setContent { TDMTheme { AppNav() } }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/di/AppModule.kt": r"""
+          package com.tdm.app.di
+
+          import android.content.Context
+          import androidx.room.Room
+          import com.tdm.app.data.local.AppDatabase
+          import com.tdm.app.data.local.DownloadDao
+          import dagger.Module
+          import dagger.Provides
+          import dagger.hilt.InstallIn
+          import dagger.hilt.android.qualifiers.ApplicationContext
+          import dagger.hilt.components.SingletonComponent
+          import javax.inject.Singleton
+
+          @Module
+          @InstallIn(SingletonComponent::class)
+          object AppModule {
+              @Provides @Singleton
+              fun provideDb(@ApplicationContext ctx: Context): AppDatabase =
+                  Room.databaseBuilder(ctx, AppDatabase::class.java, "tdm.db")
+                      .fallbackToDestructiveMigration()
+                      .build()
+
+              @Provides fun provideDao(db: AppDatabase): DownloadDao = db.downloadDao()
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/di/RepositoryModule.kt": r"""
+          package com.tdm.app.di
+
+          import com.tdm.app.data.repository.DownloadRepositoryImpl
+          import com.tdm.app.domain.repository.DownloadRepository
+          import dagger.Binds
+          import dagger.Module
+          import dagger.hilt.InstallIn
+          import dagger.hilt.components.SingletonComponent
+          import javax.inject.Singleton
+
+          @Module
+          @InstallIn(SingletonComponent::class)
+          abstract class RepositoryModule {
+              @Binds @Singleton
+              abstract fun bindDownloadRepo(impl: DownloadRepositoryImpl): DownloadRepository
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/data/local/AppDatabase.kt": r"""
+          package com.tdm.app.data.local
+
+          import androidx.room.Database
+          import androidx.room.RoomDatabase
+
+          @Database(entities = [DownloadEntity::class], version = 1, exportSchema = false)
+          abstract class AppDatabase : RoomDatabase() {
+              abstract fun downloadDao(): DownloadDao
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/data/local/DownloadEntity.kt": r"""
+          package com.tdm.app.data.local
+
+          import androidx.room.Entity
+          import androidx.room.PrimaryKey
+
+          @Entity(tableName = "downloads")
+          data class DownloadEntity(
+              @PrimaryKey val id: Long,
+              val telegramFileId: Int,
+              val chatId: Long,
+              val messageId: Long,
+              val fileName: String,
+              val totalSize: Long,
+              val downloadedSize: Long,
+              val speedBps: Long = 0L,
+              val etaSeconds: Long = -1L,
+              val status: String,
+              val localPath: String? = null,
+              val createdAt: Long
+          )
+          """,
+
+          "app/src/main/java/com/tdm/app/data/local/DownloadDao.kt": r"""
+          package com.tdm.app.data.local
+
+          import androidx.room.Dao
+          import androidx.room.Query
+          import androidx.room.Upsert
+          import kotlinx.coroutines.flow.Flow
+
+          @Dao
+          interface DownloadDao {
+              @Query("SELECT * FROM downloads ORDER BY createdAt DESC")
+              fun observeAll(): Flow<List<DownloadEntity>>
+
+              @Query("SELECT * FROM downloads WHERE status IN ('DOWNLOADING','QUEUED')")
+              suspend fun getActive(): List<DownloadEntity>
+
+              @Query("SELECT * FROM downloads WHERE id = :id")
+              suspend fun getById(id: Long): DownloadEntity?
+
+              @Query("SELECT * FROM downloads WHERE telegramFileId = :fileId LIMIT 1")
+              suspend fun findByFileId(fileId: Int): DownloadEntity?
+
+              @Upsert suspend fun upsert(item: DownloadEntity)
+
+              @Query("UPDATE downloads SET status = :status WHERE id = :id")
+              suspend fun updateStatus(id: Long, status: String)
+
+              @Query("UPDATE downloads SET downloadedSize = :size, speedBps = :speed, etaSeconds = :eta WHERE id = :id")
+              suspend fun updateProgress(id: Long, size: Long, speed: Long, eta: Long)
+
+              @Query("UPDATE downloads SET status = :status, localPath = :path WHERE id = :id")
+              suspend fun markCompleted(id: Long, status: String, path: String?)
+
+              @Query("DELETE FROM downloads WHERE id = :id")
+              suspend fun delete(id: Long)
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/data/prefs/AuthPrefs.kt": r"""
+          package com.tdm.app.data.prefs
+
+          import android.content.Context
+          import androidx.datastore.preferences.core.edit
+          import androidx.datastore.preferences.core.intPreferencesKey
+          import androidx.datastore.preferences.core.stringPreferencesKey
+          import androidx.datastore.preferences.preferencesDataStore
+          import dagger.hilt.android.qualifiers.ApplicationContext
+          import kotlinx.coroutines.flow.first
+          import javax.inject.Inject
+          import javax.inject.Singleton
+
+          private val Context.dataStore by preferencesDataStore("tdm_prefs")
+
+          @Singleton
+          class AuthPrefs @Inject constructor(
+              @ApplicationContext private val context: Context
+          ) {
+              private val K_ID = intPreferencesKey("api_id")
+              private val K_HASH = stringPreferencesKey("api_hash")
+
+              suspend fun save(apiId: Int, apiHash: String) {
+                  context.dataStore.edit { it[K_ID] = apiId; it[K_HASH] = apiHash }
+              }
+
+              suspend fun load(): Pair<Int, String>? {
+                  val p = context.dataStore.data.first()
+                  val id = p[K_ID] ?: return null
+                  val hash = p[K_HASH] ?: return null
+                  return id to hash
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/data/tdlib/AuthState.kt": r"""
+          package com.tdm.app.data.tdlib
+
+          sealed class AuthState {
+              object Idle : AuthState()
+              object NeedApiCredentials : AuthState()
+              object NeedPhone : AuthState()
+              object NeedCode : AuthState()
+              object NeedPassword : AuthState()
+              object Ready : AuthState()
+              data class Error(val message: String) : AuthState()
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/data/tdlib/TdLibManager.kt": r"""
+          package com.tdm.app.data.tdlib
+
+          import android.content.Context
+          import android.os.Build
+          import android.util.Log
+          import com.tdm.app.domain.model.FileItem
+          import dagger.hilt.android.qualifiers.ApplicationContext
+          import kotlinx.coroutines.flow.MutableSharedFlow
+          import kotlinx.coroutines.flow.MutableStateFlow
+          import kotlinx.coroutines.flow.SharedFlow
+          import kotlinx.coroutines.flow.StateFlow
+          import org.drinkless.tdlib.Client
+          import org.drinkless.tdlib.TdApi
+          import java.io.File
+          import java.util.concurrent.ConcurrentHashMap
+          import javax.inject.Inject
+          import javax.inject.Singleton
+
+          @Singleton
+          class TdLibManager @Inject constructor(
+              @ApplicationContext private val context: Context
+          ) {
+              private var client: Client? = null
+              private val chatCache = ConcurrentHashMap<Long, TdApi.Chat>()
+
+              private val _authState = MutableStateFlow<AuthState>(AuthState.Idle)
+              val authState: StateFlow<AuthState> = _authState
+
+              private val _fileUpdates = MutableSharedFlow<TdApi.File>(extraBufferCapacity = 256)
+              val fileUpdates: SharedFlow<TdApi.File> = _fileUpdates
+
+              private val _chatUpdates = MutableSharedFlow<TdApi.Chat>(extraBufferCapacity = 128)
+              val chatUpdates: SharedFlow<TdApi.Chat> = _chatUpdates
+
+              fun initialize(apiId: Int, apiHash: String) {
+                  if (client != null) return
+                  client = Client.create(
+                      { result ->
+                          if (result is TdApi.Error) Log.e("TDLib", "${result.code}: ${result.message}")
+                      },
+                      { update -> handleUpdate(update) },
+                      { ex -> Log.e("TDLib", "Exception", ex) }
+                  )
+
+                  client!!.send(TdApi.SetTdlibParameters().apply {
+                      databaseDirectory = File(context.filesDir, "tdlib/db").absolutePath
+                      filesDirectory = File(context.filesDir, "tdlib/files").absolutePath
+                      useMessageDatabase = true
+                      useSecretChats = false
+                      this.apiId = apiId
+                      this.apiHash = apiHash
+                      systemLanguageCode = "en"
+                      deviceModel = "Android TDM"
+                      systemVersion = Build.VERSION.SDK_INT.toString()
+                      applicationVersion = "1.0.0"
+                      enableStorageOptimizer = true
+                      ignoreFileNames = false
+                  })
+              }
+
+              private fun handleUpdate(update: TdApi.Object) {
+                  when (update) {
+                      is TdApi.UpdateAuthorizationState -> handleAuth(update.authorizationState)
+                      is TdApi.UpdateFile -> _fileUpdates.tryEmit(update.file)
+                      is TdApi.UpdateNewChat -> {
+                          chatCache[update.chat.id] = update.chat
+                          _chatUpdates.tryEmit(update.chat)
+                      }
+                  }
+              }
+
+              private fun handleAuth(state: TdApi.AuthorizationState) {
+                  _authState.value = when (state) {
+                      is TdApi.AuthorizationStateWaitPhoneNumber -> AuthState.NeedPhone
+                      is TdApi.AuthorizationStateWaitCode -> AuthState.NeedCode
+                      is TdApi.AuthorizationStateWaitPassword -> AuthState.NeedPassword
+                      is TdApi.AuthorizationStateReady -> AuthState.Ready
+                      is TdApi.AuthorizationStateClosed -> AuthState.Idle
+                      else -> _authState.value
+                  }
+              }
+
+              fun sendPhone(phone: String) {
+                  client?.send(TdApi.SetAuthenticationPhoneNumber(phone, null))
+              }
+
+              fun sendCode(code: String) {
+                  client?.send(TdApi.CheckAuthenticationCode(code))
+              }
+
+              fun sendPassword(password: String) {
+                  client?.send(TdApi.CheckAuthenticationPassword(password))
+              }
+
+              fun loadChats(limit: Int = 100, onReady: (List<TdApi.Chat>) -> Unit) {
+                  client?.send(TdApi.LoadChats(TdApi.ChatListMain(), limit)) {
+                      if (it is TdApi.Error && it.code != 404) Log.e("TDLib", "LoadChats: ${it.message}")
+                      client?.send(TdApi.GetChats(TdApi.ChatListMain(), limit)) { res ->
+                          if (res is TdApi.Chats) {
+                              val list = res.chatIds.mapNotNull { chatCache[it] }
+                                  .sortedByDescending { it.lastMessage?.date ?: 0 }
+                              onReady(list)
+                          } else {
+                              onReady(chatCache.values.sortedByDescending { it.lastMessage?.date ?: 0 })
+                          }
+                      }
+                  }
+              }
+
+              fun loadChatFiles(chatId: Long, limit: Int = 100, onReady: (List<FileItem>) -> Unit) {
+                  client?.send(TdApi.GetChatHistory(chatId, 0L, 0, limit, false)) { res ->
+                      if (res !is TdApi.Messages) { onReady(emptyList()); return@send }
+                      onReady(res.messages.mapNotNull { extractFile(it) })
+                  }
+              }
+
+              private fun extractFile(msg: TdApi.Message): FileItem? {
+                  val c = msg.content ?: return null
+                  fun build(file: TdApi.File, name: String, mime: String?) = FileItem(
+                      chatId = msg.chatId,
+                      messageId = msg.id,
+                      fileId = file.id,
+                      fileName = name.ifBlank { "file_${file.id}" },
+                      size = if (file.expectedSize > 0) file.expectedSize else file.size.toLong(),
+                      mimeType = mime,
+                      uniqueId = "${msg.chatId}_${msg.id}_${file.id}"
+                  )
+                  return when (c) {
+                      is TdApi.MessageDocument -> build(c.document.document, c.document.fileName, c.document.mimeType)
+                      is TdApi.MessageVideo -> build(c.video.video, c.video.fileName, c.video.mimeType)
+                      is TdApi.MessageAudio -> build(c.audio.audio, c.audio.fileName, c.audio.mimeType)
+                      is TdApi.MessageAnimation -> build(c.animation.animation, c.animation.fileName, c.animation.mimeType)
+                      is TdApi.MessageVoiceNote -> build(c.voiceNote.voice, "voice_${msg.id}.ogg", c.voiceNote.mimeType)
+                      is TdApi.MessagePhoto -> {
+                          val best = c.photo.sizes.maxByOrNull { it.photo.size } ?: return null
+                          build(best.photo, "photo_${msg.id}.jpg", "image/jpeg")
+                      }
+                      else -> null
+                  }
+              }
+
+              fun downloadFile(fileId: Int, priority: Int = 32) {
+                  client?.send(TdApi.DownloadFile(fileId, priority, 0, 0, false))
+              }
+
+              fun cancelDownload(fileId: Int, onlyIfPending: Boolean = false) {
+                  client?.send(TdApi.CancelDownloadFile(fileId, onlyIfPending))
+              }
+
+              fun shutdown() {
+                  client?.send(TdApi.Close())
+                  client = null
+                  chatCache.clear()
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/data/repository/DownloadRepositoryImpl.kt": r"""
+          package com.tdm.app.data.repository
+
+          import com.tdm.app.data.local.DownloadDao
+          import com.tdm.app.data.local.DownloadEntity
+          import com.tdm.app.domain.model.DownloadTask
+          import com.tdm.app.domain.model.toModel
+          import com.tdm.app.domain.repository.DownloadRepository
+          import kotlinx.coroutines.flow.Flow
+          import kotlinx.coroutines.flow.map
+          import javax.inject.Inject
+          import javax.inject.Singleton
+
+          @Singleton
+          class DownloadRepositoryImpl @Inject constructor(
+              private val dao: DownloadDao
+          ) : DownloadRepository {
+
+              override fun observeAll(): Flow<List<DownloadTask>> =
+                  dao.observeAll().map { list -> list.map { it.toModel() } }
+
+              override suspend fun enqueue(task: DownloadTask) {
+                  dao.upsert(
+                      DownloadEntity(
+                          task.id, task.telegramFileId, task.chatId, task.messageId,
+                          task.fileName, task.totalSize, task.downloadedSize,
+                          task.speedBps, task.etaSeconds, task.status.name,
+                          task.localPath, task.createdAt
+                      )
+                  )
+              }
+
+              override suspend fun pause(id: Long) = dao.updateStatus(id, "PAUSED")
+              override suspend fun resume(id: Long) = dao.updateStatus(id, "QUEUED")
+              override suspend fun cancel(id: Long) = dao.updateStatus(id, "CANCELLED")
+              override suspend fun delete(id: Long) = dao.delete(id)
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/domain/model/DownloadTask.kt": r"""
+          package com.tdm.app.domain.model
+
+          data class DownloadTask(
+              val id: Long,
+              val telegramFileId: Int,
+              val chatId: Long,
+              val messageId: Long,
+              val fileName: String,
+              val totalSize: Long,
+              val downloadedSize: Long = 0L,
+              val speedBps: Long = 0L,
+              val etaSeconds: Long = -1L,
+              val status: DownloadStatus = DownloadStatus.QUEUED,
+              val localPath: String? = null,
+              val createdAt: Long = System.currentTimeMillis()
+          )
+
+          enum class DownloadStatus { QUEUED, DOWNLOADING, PAUSED, COMPLETED, FAILED, CANCELLED }
+
+          fun com.tdm.app.data.local.DownloadEntity.toModel() = DownloadTask(
+              id, telegramFileId, chatId, messageId, fileName, totalSize,
+              downloadedSize, speedBps, etaSeconds,
+              DownloadStatus.valueOf(status), localPath, createdAt
+          )
+          """,
+
+          "app/src/main/java/com/tdm/app/domain/model/FileItem.kt": r"""
+          package com.tdm.app.domain.model
+
+          data class FileItem(
+              val chatId: Long,
+              val messageId: Long,
+              val fileId: Int,
+              val fileName: String,
+              val size: Long,
+              val mimeType: String?,
+              val uniqueId: String
+          ) {
+              val stableTaskId: Long get() = uniqueId.hashCode().toLong() and 0x7FFFFFFFL
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/domain/repository/DownloadRepository.kt": r"""
+          package com.tdm.app.domain.repository
+
+          import com.tdm.app.domain.model.DownloadTask
+          import kotlinx.coroutines.flow.Flow
+
+          interface DownloadRepository {
+              fun observeAll(): Flow<List<DownloadTask>>
+              suspend fun enqueue(task: DownloadTask)
+              suspend fun pause(id: Long)
+              suspend fun resume(id: Long)
+              suspend fun cancel(id: Long)
+              suspend fun delete(id: Long)
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/domain/usecase/DownloadQueueManager.kt": r"""
+          package com.tdm.app.domain.usecase
+
+          import com.tdm.app.data.local.DownloadDao
+          import com.tdm.app.data.tdlib.TdLibManager
+          import com.tdm.app.domain.model.DownloadStatus
+          import kotlinx.coroutines.CoroutineScope
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.SupervisorJob
+          import kotlinx.coroutines.flow.collect
+          import kotlinx.coroutines.launch
+          import org.drinkless.tdlib.TdApi
+          import javax.inject.Inject
+          import javax.inject.Singleton
+
+          @Singleton
+          class DownloadQueueManager @Inject constructor(
+              private val dao: DownloadDao,
+              private val tdLib: TdLibManager
+          ) {
+              private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+              private val maxConcurrent = 3
+              private val lastBytes = mutableMapOf<Int, Long>()
+              private val lastTime = mutableMapOf<Int, Long>()
+              @Volatile private var recovered = false
+
+              init {
+                  scope.launch {
+                      tdLib.fileUpdates.collect { handleFileUpdate(it) }
+                  }
+              }
+
+              suspend fun recoverOnStartup() {
+                  if (recovered) return
+                  recovered = true
+                  dao.getActive().forEach {
+                      if (it.status == DownloadStatus.DOWNLOADING.name) {
+                          dao.updateStatus(it.id, DownloadStatus.QUEUED.name)
+                      }
+                  }
+                  dispatch()
+              }
+
+              private suspend fun handleFileUpdate(file: TdApi.File) {
+                  val entity = dao.findByFileId(file.id) ?: return
+                  val now = System.currentTimeMillis()
+                  val prev = lastBytes[file.id] ?: 0L
+                  val prevT = lastTime[file.id] ?: now
+                  val dt = (now - prevT).coerceAtLeast(1L) / 1000.0
+                  val speed = if (dt > 0) ((file.downloadedSize - prev) / dt).toLong().coerceAtLeast(0) else 0L
+                  lastBytes[file.id] = file.downloadedSize
+                  lastTime[file.id] = now
+
+                  val total = file.expectedSize.takeIf { it > 0 } ?: entity.totalSize
+                  val eta = if (speed > 0) ((total - file.downloadedSize) / speed) else -1L
+
+                  when {
+                      file.local.isDownloadingCompleted -> {
+                          dao.markCompleted(entity.id, DownloadStatus.COMPLETED.name, file.local.path)
+                          dispatch()
+                      }
+                      file.local.isDownloadingActive -> {
+                          dao.updateProgress(entity.id, file.downloadedSize, speed, eta)
+                      }
+                  }
+              }
+
+              suspend fun dispatch() {
+                  val all = dao.getActive()
+                  val active = all.filter { it.status == DownloadStatus.DOWNLOADING.name }
+                  val queued = all.filter { it.status == DownloadStatus.QUEUED.name }
+                  val slots = (maxConcurrent - active.size).coerceAtLeast(0)
+                  queued.take(slots).forEach {
+                      dao.updateStatus(it.id, DownloadStatus.DOWNLOADING.name)
+                      tdLib.downloadFile(it.telegramFileId, priority = 32)
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/domain/usecase/EnqueueDownloadUseCase.kt": r"""
+          package com.tdm.app.domain.usecase
+
+          import android.content.Context
+          import android.content.Intent
+          import androidx.core.content.ContextCompat
+          import com.tdm.app.domain.model.DownloadStatus
+          import com.tdm.app.domain.model.DownloadTask
+          import com.tdm.app.domain.model.FileItem
+          import com.tdm.app.domain.repository.DownloadRepository
+          import com.tdm.app.service.DownloadForegroundService
+          import dagger.hilt.android.qualifiers.ApplicationContext
+          import javax.inject.Inject
+
+          class EnqueueDownloadUseCase @Inject constructor(
+              private val repo: DownloadRepository,
+              private val queue: DownloadQueueManager,
+              @ApplicationContext private val ctx: Context
+          ) {
+              suspend operator fun invoke(file: FileItem) {
+                  val task = DownloadTask(
+                      id = file.stableTaskId,
+                      telegramFileId = file.fileId,
+                      chatId = file.chatId,
+                      messageId = file.messageId,
+                      fileName = file.fileName,
+                      totalSize = file.size,
+                      status = DownloadStatus.QUEUED
+                  )
+                  repo.enqueue(task)
+                  queue.dispatch()
+                  ContextCompat.startForegroundService(
+                      ctx, Intent(ctx, DownloadForegroundService::class.java)
+                  )
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/theme/Color.kt": r"""
+          package com.tdm.app.presentation.theme
+
+          import androidx.compose.ui.graphics.Color
+
+          val RoyalBlue = Color(0xFF1A1BA8)
+          val RoyalBlueDark = Color(0xFF12147A)
+          val SoftLavender = Color(0xFFF3F5FC)
+          val CardWhite = Color(0xFFFFFFFF)
+          val AccentCyan = Color(0xFF26C6DA)
+          val AccentAmber = Color(0xFFF5A623)
+          val AccentGreen = Color(0xFF4CAF50)
+          val TextPrimary = Color(0xFF1B1B2F)
+          val TextSecondary = Color(0xFF7A7E9B)
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/theme/Type.kt": r"""
+          package com.tdm.app.presentation.theme
+
+          import androidx.compose.material3.Typography
+
+          val AppTypography = Typography()
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/theme/Theme.kt": r"""
+          package com.tdm.app.presentation.theme
+
+          import androidx.compose.material3.MaterialTheme
+          import androidx.compose.material3.lightColorScheme
+          import androidx.compose.runtime.Composable
+
+          private val Colors = lightColorScheme(
+              primary = RoyalBlue,
+              onPrimary = CardWhite,
+              secondary = AccentCyan,
+              background = SoftLavender,
+              surface = CardWhite,
+              onSurface = TextPrimary
+          )
+
+          @Composable
+          fun TDMTheme(content: @Composable () -> Unit) {
+              MaterialTheme(colorScheme = Colors, typography = AppTypography, content = content)
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/components/CurvedBottomBar.kt": r"""
+          package com.tdm.app.presentation.components
+
+          import androidx.compose.foundation.Canvas
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.Add
+          import androidx.compose.material.icons.filled.Folder
+          import androidx.compose.material.icons.filled.Person
+          import androidx.compose.material3.FloatingActionButton
+          import androidx.compose.material3.Icon
+          import androidx.compose.material3.IconButton
+          import androidx.compose.runtime.Composable
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.Path
+          import androidx.compose.ui.unit.dp
+          import androidx.navigation.NavController
+          import com.tdm.app.presentation.theme.AccentCyan
+          import com.tdm.app.presentation.theme.RoyalBlue
+
+          @Composable
+          fun CurvedBottomBar(nav: NavController) {
+              Box(Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.BottomCenter) {
+                  Canvas(Modifier.fillMaxSize()) {
+                      val path = Path().apply {
+                          moveTo(0f, 30f)
+                          cubicTo(size.width * 0.25f, 30f, size.width * 0.30f, 0f, size.width * 0.5f, 0f)
+                          cubicTo(size.width * 0.70f, 0f, size.width * 0.75f, 30f, size.width, 30f)
+                          lineTo(size.width, size.height)
+                          lineTo(0f, size.height)
+                          close()
+                      }
+                      drawPath(path, RoyalBlue)
+                  }
+                  Row(
+                      Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically
+                  ) {
+                      IconButton(onClick = { nav.navigate("downloads") { launchSingleTop = true } }) {
+                          Icon(Icons.Default.Folder, null, tint = Color.White)
+                      }
+                      Spacer(Modifier.width(64.dp))
+                      IconButton(onClick = { nav.navigate("settings") { launchSingleTop = true } }) {
+                          Icon(Icons.Default.Person, null, tint = Color.White)
+                      }
+                  }
+                  FloatingActionButton(
+                      onClick = { nav.navigate("chats") { launchSingleTop = true } },
+                      containerColor = AccentCyan,
+                      shape = CircleShape,
+                      modifier = Modifier.align(Alignment.TopCenter).size(58.dp)
+                  ) {
+                      Icon(Icons.Default.Add, null, tint = Color.White)
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/components/DownloadCard.kt": r"""
+          package com.tdm.app.presentation.components
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.InsertDriveFile
+          import androidx.compose.material.icons.filled.Pause
+          import androidx.compose.material.icons.filled.PlayArrow
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.Composable
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import com.tdm.app.domain.model.DownloadStatus
+          import com.tdm.app.domain.model.DownloadTask
+          import com.tdm.app.presentation.theme.*
+
+          fun formatSize(bytes: Long): String {
+              if (bytes <= 0) return "0 B"
+              val units = arrayOf("B", "KB", "MB", "GB", "TB")
+              val i = (Math.log10(bytes.toDouble()) / Math.log10(1024.0)).toInt()
+              return String.format("%.1f %s", bytes / Math.pow(1024.0, i.toDouble()), units[i])
+          }
+
+          @Composable
+          fun DownloadCard(task: DownloadTask, onPause: () -> Unit) {
+              Card(
+                  shape = RoundedCornerShape(20.dp),
+                  colors = CardDefaults.cardColors(containerColor = CardWhite),
+                  elevation = CardDefaults.cardElevation(4.dp),
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+              ) {
+                  Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                      Box(
+                          Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(SoftLavender),
+                          contentAlignment = Alignment.Center
+                      ) { Icon(Icons.Default.InsertDriveFile, null, tint = RoyalBlue) }
+                      Spacer(Modifier.width(12.dp))
+                      Column(Modifier.weight(1f)) {
+                          Text(task.fileName, fontWeight = FontWeight.SemiBold, maxLines = 1, color = TextPrimary)
+                          Text(
+                              "${formatSize(task.downloadedSize)} / ${formatSize(task.totalSize)}",
+                              color = TextSecondary, fontSize = 12.sp
+                          )
+                          LinearProgressIndicator(
+                              progress = {
+                                  if (task.totalSize > 0) task.downloadedSize.toFloat() / task.totalSize else 0f
+                              },
+                              color = AccentCyan, trackColor = SoftLavender,
+                              modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(5.dp)
+                          )
+                      }
+                      IconButton(onClick = onPause) {
+                          Icon(
+                              if (task.status == DownloadStatus.DOWNLOADING) Icons.Default.Pause
+                              else Icons.Default.PlayArrow,
+                              null, tint = AccentAmber
+                          )
+                      }
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/navigation/AppNav.kt": r"""
+          package com.tdm.app.presentation.navigation
+
+          import androidx.compose.foundation.layout.Box
+          import androidx.compose.foundation.layout.fillMaxSize
+          import androidx.compose.foundation.layout.padding
+          import androidx.compose.material3.Scaffold
+          import androidx.compose.runtime.Composable
+          import androidx.compose.ui.Modifier
+          import androidx.navigation.NavType
+          import androidx.navigation.compose.NavHost
+          import androidx.navigation.compose.composable
+          import androidx.navigation.compose.rememberNavController
+          import androidx.navigation.navArgument
+          import com.tdm.app.presentation.components.CurvedBottomBar
+          import com.tdm.app.presentation.screens.auth.AuthScreen
+          import com.tdm.app.presentation.screens.chats.ChatMessagesScreen
+          import com.tdm.app.presentation.screens.chats.ChatsScreen
+          import com.tdm.app.presentation.screens.dashboard.DashboardScreen
+          import com.tdm.app.presentation.screens.downloads.DownloadsScreen
+          import com.tdm.app.presentation.screens.settings.SettingsScreen
+
+          @Composable
+          fun AppNav() {
+              val nav = rememberNavController()
+              NavHost(nav, startDestination = "auth") {
+                  composable("auth") {
+                      AuthScreen(onReady = { nav.navigate("main") { popUpTo("auth") { inclusive = true } } })
+                  }
+                  composable("main") { MainShell() }
+              }
+          }
+
+          @Composable
+          private fun MainShell() {
+              val inner = rememberNavController()
+              Scaffold(bottomBar = { CurvedBottomBar(inner) }) { padding ->
+                  Box(Modifier.fillMaxSize().padding(padding)) {
+                      NavHost(inner, startDestination = "dashboard") {
+                          composable("dashboard") { DashboardScreen(inner) }
+                          composable("downloads") { DownloadsScreen() }
+                          composable("chats") {
+                              ChatsScreen(onOpen = { chatId -> inner.navigate("chat/$chatId") })
+                          }
+                          composable(
+                              "chat/{chatId}",
+                              arguments = listOf(navArgument("chatId") { type = NavType.LongType })
+                          ) { back ->
+                              val chatId = back.arguments?.getLong("chatId") ?: 0L
+                              ChatMessagesScreen(chatId = chatId, onBack = { inner.popBackStack() })
+                          }
+                          composable("settings") { SettingsScreen() }
+                      }
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/screens/auth/AuthViewModel.kt": r"""
+          package com.tdm.app.presentation.screens.auth
+
+          import androidx.lifecycle.ViewModel
+          import androidx.lifecycle.viewModelScope
+          import com.tdm.app.data.prefs.AuthPrefs
+          import com.tdm.app.data.tdlib.AuthState
+          import com.tdm.app.data.tdlib.TdLibManager
+          import dagger.hilt.android.lifecycle.HiltViewModel
+          import kotlinx.coroutines.flow.StateFlow
+          import kotlinx.coroutines.launch
+          import javax.inject.Inject
+
+          @HiltViewModel
+          class AuthViewModel @Inject constructor(
+              private val tdLib: TdLibManager,
+              private val prefs: AuthPrefs
+          ) : ViewModel() {
+              val state: StateFlow<AuthState> = tdLib.authState
+
+              init {
+                  viewModelScope.launch {
+                      prefs.load()?.let { (id, hash) -> tdLib.initialize(id, hash) }
+                  }
+              }
+
+              fun init(apiId: Int, apiHash: String) {
+                  viewModelScope.launch {
+                      prefs.save(apiId, apiHash)
+                      tdLib.initialize(apiId, apiHash)
+                  }
+              }
+              fun sendPhone(phone: String) = tdLib.sendPhone(phone)
+              fun sendCode(code: String) = tdLib.sendCode(code)
+              fun sendPassword(pwd: String) = tdLib.sendPassword(pwd)
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/screens/auth/AuthScreen.kt": r"""
+          package com.tdm.app.presentation.screens.auth
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.text.KeyboardOptions
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.text.input.KeyboardType
+          import androidx.compose.ui.text.input.PasswordVisualTransformation
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.hilt.navigation.compose.hiltViewModel
+          import com.tdm.app.data.tdlib.AuthState
+          import com.tdm.app.presentation.theme.AccentCyan
+          import com.tdm.app.presentation.theme.RoyalBlue
+
+          @Composable
+          fun AuthScreen(onReady: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
+              var apiId by remember { mutableStateOf("") }
+              var apiHash by remember { mutableStateOf("") }
+              var phone by remember { mutableStateOf("") }
+              var code by remember { mutableStateOf("") }
+              var password by remember { mutableStateOf("") }
+              val state by vm.state.collectAsState()
+
+              LaunchedEffect(state) { if (state is AuthState.Ready) onReady() }
+
+              Column(
+                  Modifier.fillMaxSize().background(RoyalBlue).padding(24.dp),
+                  verticalArrangement = Arrangement.Center
+              ) {
+                  Text("Telegram Download Manager", color = Color.White, fontSize = 24.sp)
+                  Spacer(Modifier.height(24.dp))
+
+                  when (state) {
+                      is AuthState.Idle, is AuthState.NeedApiCredentials -> {
+                          OutlinedTextField(
+                              apiId, { apiId = it }, label = { Text("API ID") },
+                              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                              modifier = Modifier.fillMaxWidth()
+                          )
+                          Spacer(Modifier.height(8.dp))
+                          OutlinedTextField(apiHash, { apiHash = it }, label = { Text("API Hash") },
+                              modifier = Modifier.fillMaxWidth())
+                          Spacer(Modifier.height(16.dp))
+                          Button(
+                              onClick = { vm.init(apiId.toIntOrNull() ?: 0, apiHash) },
+                              modifier = Modifier.fillMaxWidth(),
+                              colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
+                          ) { Text("Next") }
+                      }
+                      is AuthState.NeedPhone -> {
+                          OutlinedTextField(phone, { phone = it }, label = { Text("Phone (+20...)") },
+                              modifier = Modifier.fillMaxWidth())
+                          Spacer(Modifier.height(16.dp))
+                          Button(
+                              onClick = { vm.sendPhone(phone) },
+                              modifier = Modifier.fillMaxWidth(),
+                              colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
+                          ) { Text("Send code") }
+                      }
+                      is AuthState.NeedCode -> {
+                          OutlinedTextField(code, { code = it }, label = { Text("Code") },
+                              modifier = Modifier.fillMaxWidth())
+                          Spacer(Modifier.height(16.dp))
+                          Button(
+                              onClick = { vm.sendCode(code) },
+                              modifier = Modifier.fillMaxWidth(),
+                              colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
+                          ) { Text("Verify") }
+                      }
+                      is AuthState.NeedPassword -> {
+                          OutlinedTextField(password, { password = it }, label = { Text("2FA Password") },
+                              visualTransformation = PasswordVisualTransformation(),
+                              modifier = Modifier.fillMaxWidth())
+                          Spacer(Modifier.height(16.dp))
+                          Button(
+                              onClick = { vm.sendPassword(password) },
+                              modifier = Modifier.fillMaxWidth(),
+                              colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
+                          ) { Text("Login") }
+                      }
+                      is AuthState.Ready -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                          CircularProgressIndicator(color = AccentCyan)
+                      }
+                      is AuthState.Error -> Text(
+                          "Error: ${(state as AuthState.Error).message}",
+                          color = Color.Red
+                      )
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/screens/dashboard/DashboardScreen.kt": r"""
+          package com.tdm.app.presentation.screens.dashboard
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.grid.GridCells
+          import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+          import androidx.compose.foundation.lazy.grid.items
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.Composable
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.vector.ImageVector
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.navigation.NavController
+          import com.tdm.app.presentation.theme.*
+
+          @Composable
+          fun DashboardScreen(nav: NavController) {
+              Column(Modifier.fillMaxSize().background(SoftLavender)) {
+                  Box(
+                      Modifier.fillMaxWidth().height(190.dp)
+                          .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
+                          .background(RoyalBlue)
+                  ) {
+                      Column(Modifier.padding(24.dp)) {
+                          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                              Icon(Icons.Default.Menu, null, tint = Color.White)
+                              Icon(Icons.Default.AccountCircle, null, tint = Color.White)
+                          }
+                          Spacer(Modifier.height(24.dp))
+                          Text("Dashboard", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                          Text("Telegram Download Manager", color = Color.White.copy(0.7f), fontSize = 13.sp)
+                      }
+                  }
+
+                  val items = listOf<Pair<String, ImageVector>>(
+                      "Active Downloads" to Icons.Default.Download,
+                      "Queue" to Icons.Default.List,
+                      "Completed" to Icons.Default.CheckCircle,
+                      "Storage" to Icons.Default.Storage,
+                      "Chats" to Icons.Default.Chat,
+                      "Settings" to Icons.Default.Settings
+                  )
+
+                  LazyVerticalGrid(
+                      columns = GridCells.Fixed(2),
+                      contentPadding = PaddingValues(20.dp),
+                      horizontalArrangement = Arrangement.spacedBy(16.dp),
+                      verticalArrangement = Arrangement.spacedBy(16.dp),
+                      modifier = Modifier.offset(y = (-40).dp)
+                  ) {
+                      items(items) { (title, icon) ->
+                          Card(
+                              modifier = Modifier.aspectRatio(1f),
+                              shape = RoundedCornerShape(24.dp),
+                              colors = CardDefaults.cardColors(containerColor = CardWhite),
+                              elevation = CardDefaults.cardElevation(6.dp),
+                              onClick = {
+                                  when (title) {
+                                      "Active Downloads" -> nav.navigate("downloads")
+                                      "Chats" -> nav.navigate("chats")
+                                      "Settings" -> nav.navigate("settings")
+                                      else -> nav.navigate("downloads")
+                                  }
+                              }
+                          ) {
+                              Column(
+                                  Modifier.fillMaxSize().padding(16.dp),
+                                  horizontalAlignment = Alignment.CenterHorizontally,
+                                  verticalArrangement = Arrangement.Center
+                              ) {
+                                  Icon(icon, null, tint = RoyalBlue, modifier = Modifier.size(36.dp))
+                                  Spacer(Modifier.height(10.dp))
+                                  Text(title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/screens/downloads/DownloadsViewModel.kt": r"""
+          package com.tdm.app.presentation.screens.downloads
+
+          import androidx.lifecycle.ViewModel
+          import androidx.lifecycle.viewModelScope
+          import com.tdm.app.data.tdlib.TdLibManager
+          import com.tdm.app.domain.model.DownloadTask
+          import com.tdm.app.domain.repository.DownloadRepository
+          import com.tdm.app.domain.usecase.DownloadQueueManager
+          import dagger.hilt.android.lifecycle.HiltViewModel
+          import kotlinx.coroutines.flow.SharingStarted
+          import kotlinx.coroutines.flow.StateFlow
+          import kotlinx.coroutines.flow.stateIn
+          import kotlinx.coroutines.launch
+          import javax.inject.Inject
+
+          @HiltViewModel
+          class DownloadsViewModel @Inject constructor(
+              private val repo: DownloadRepository,
+              private val queue: DownloadQueueManager,
+              private val tdLib: TdLibManager
+          ) : ViewModel() {
+              val tasks: StateFlow<List<DownloadTask>> = repo.observeAll()
+                  .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+              fun pauseOrResume(task: DownloadTask) {
+                  viewModelScope.launch {
+                      when (task.status.name) {
+                          "DOWNLOADING" -> {
+                              tdLib.cancelDownload(task.telegramFileId)
+                              repo.pause(task.id)
+                          }
+                          "PAUSED", "FAILED", "CANCELLED" -> {
+                              repo.resume(task.id)
+                              queue.dispatch()
+                          }
+                          else -> {
+                              repo.resume(task.id)
+                              queue.dispatch()
+                          }
+                      }
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/screens/downloads/DownloadsScreen.kt": r"""
+          package com.tdm.app.presentation.screens.downloads
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.material3.Text
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.hilt.navigation.compose.hiltViewModel
+          import com.tdm.app.presentation.components.DownloadCard
+          import com.tdm.app.presentation.theme.*
+
+          @Composable
+          fun DownloadsScreen(vm: DownloadsViewModel = hiltViewModel()) {
+              val tasks by vm.tasks.collectAsState()
+              Column(Modifier.fillMaxSize().background(SoftLavender)) {
+                  Text(
+                      "Downloads", modifier = Modifier.padding(20.dp),
+                      fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary
+                  )
+                  if (tasks.isEmpty()) {
+                      Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                          Text("No downloads yet. Open Chats → pick a file.", color = TextSecondary)
+                      }
+                  } else {
+                      LazyColumn(Modifier.fillMaxSize()) {
+                          items(tasks, key = { it.id }) { t ->
+                              DownloadCard(task = t, onPause = { vm.pauseOrResume(t) })
+                          }
+                      }
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/screens/chats/ChatsViewModel.kt": r"""
+          package com.tdm.app.presentation.screens.chats
+
+          import androidx.lifecycle.ViewModel
+          import androidx.lifecycle.viewModelScope
+          import com.tdm.app.data.tdlib.TdLibManager
+          import dagger.hilt.android.lifecycle.HiltViewModel
+          import kotlinx.coroutines.flow.MutableStateFlow
+          import kotlinx.coroutines.flow.StateFlow
+          import kotlinx.coroutines.launch
+          import org.drinkless.tdlib.TdApi
+          import javax.inject.Inject
+
+          @HiltViewModel
+          class ChatsViewModel @Inject constructor(
+              private val tdLib: TdLibManager
+          ) : ViewModel() {
+              private val _chats = MutableStateFlow<List<TdApi.Chat>>(emptyList())
+              val chats: StateFlow<List<TdApi.Chat>> = _chats
+
+              fun load() {
+                  viewModelScope.launch {
+                      tdLib.loadChats(100) { list -> _chats.value = list }
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/screens/chats/ChatsScreen.kt": r"""
+          package com.tdm.app.presentation.screens.chats
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.hilt.navigation.compose.hiltViewModel
+          import com.tdm.app.presentation.theme.*
+          import org.drinkless.tdlib.TdApi
+
+          @Composable
+          fun ChatsScreen(onOpen: (Long) -> Unit, vm: ChatsViewModel = hiltViewModel()) {
+              LaunchedEffect(Unit) { vm.load() }
+              val chats by vm.chats.collectAsState()
+              Column(Modifier.fillMaxSize().background(SoftLavender)) {
+                  Text(
+                      "Chats", modifier = Modifier.padding(20.dp),
+                      fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary
+                  )
+                  LazyColumn(Modifier.fillMaxSize()) {
+                      items(chats, key = { it.id }) { chat ->
+                          Card(
+                              shape = RoundedCornerShape(16.dp),
+                              colors = CardDefaults.cardColors(containerColor = CardWhite),
+                              modifier = Modifier.fillMaxWidth()
+                                  .padding(horizontal = 16.dp, vertical = 4.dp)
+                                  .clickable { onOpen(chat.id) }
+                          ) {
+                              Column(Modifier.padding(14.dp)) {
+                                  Text(
+                                      chat.title, fontWeight = FontWeight.SemiBold,
+                                      color = TextPrimary, maxLines = 1
+                                  )
+                                  val preview = (chat.lastMessage?.content as? TdApi.MessageText)
+                                      ?.text?.text ?: ""
+                                  if (preview.isNotBlank()) {
+                                      Text(preview, fontSize = 12.sp, color = TextSecondary, maxLines = 1)
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/screens/chats/ChatMessagesViewModel.kt": r"""
+          package com.tdm.app.presentation.screens.chats
+
+          import androidx.lifecycle.ViewModel
+          import androidx.lifecycle.viewModelScope
+          import com.tdm.app.data.tdlib.TdLibManager
+          import com.tdm.app.domain.model.FileItem
+          import com.tdm.app.domain.usecase.EnqueueDownloadUseCase
+          import dagger.hilt.android.lifecycle.HiltViewModel
+          import kotlinx.coroutines.flow.MutableStateFlow
+          import kotlinx.coroutines.flow.StateFlow
+          import kotlinx.coroutines.launch
+          import javax.inject.Inject
+
+          @HiltViewModel
+          class ChatMessagesViewModel @Inject constructor(
+              private val tdLib: TdLibManager,
+              private val enqueue: EnqueueDownloadUseCase
+          ) : ViewModel() {
+              private val _files = MutableStateFlow<List<FileItem>>(emptyList())
+              val files: StateFlow<List<FileItem>> = _files
+
+              private val _loading = MutableStateFlow(false)
+              val loading: StateFlow<Boolean> = _loading
+
+              fun load(chatId: Long) {
+                  viewModelScope.launch {
+                      _loading.value = true
+                      tdLib.loadChatFiles(chatId) { list ->
+                          _files.value = list
+                          _loading.value = false
+                      }
+                  }
+              }
+
+              fun download(file: FileItem) {
+                  viewModelScope.launch { enqueue(file) }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/screens/chats/ChatMessagesScreen.kt": r"""
+          package com.tdm.app.presentation.screens.chats
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.ArrowBack
+          import androidx.compose.material.icons.filled.Download
+          import androidx.compose.material.icons.filled.InsertDriveFile
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.hilt.navigation.compose.hiltViewModel
+          import com.tdm.app.domain.model.FileItem
+          import com.tdm.app.presentation.components.formatSize
+          import com.tdm.app.presentation.theme.*
+
+          @Composable
+          fun ChatMessagesScreen(
+              chatId: Long,
+              onBack: () -> Unit,
+              vm: ChatMessagesViewModel = hiltViewModel()
+          ) {
+              LaunchedEffect(chatId) { vm.load(chatId) }
+              val files by vm.files.collectAsState()
+              val loading by vm.loading.collectAsState()
+
+              Column(Modifier.fillMaxSize().background(SoftLavender)) {
+                  Row(
+                      Modifier.fillMaxWidth().padding(12.dp),
+                      verticalAlignment = Alignment.CenterVertically
+                  ) {
+                      IconButton(onClick = onBack) {
+                          Icon(Icons.Default.ArrowBack, null, tint = TextPrimary)
+                      }
+                      Text("Files in chat", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                  }
+                  if (loading) {
+                      Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                          CircularProgressIndicator(color = RoyalBlue)
+                      }
+                  } else if (files.isEmpty()) {
+                      Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                          Text("No files in this chat", color = TextSecondary)
+                      }
+                  } else {
+                      LazyColumn(Modifier.fillMaxSize()) {
+                          items(files, key = { it.uniqueId }) { f ->
+                              FileRow(f) { vm.download(f) }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          private fun FileRow(file: FileItem, onDownload: () -> Unit) {
+              Card(
+                  shape = RoundedCornerShape(20.dp),
+                  colors = CardDefaults.cardColors(containerColor = CardWhite),
+                  elevation = CardDefaults.cardElevation(3.dp),
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+              ) {
+                  Row(
+                      Modifier.padding(14.dp).clickable { onDownload() },
+                      verticalAlignment = Alignment.CenterVertically
+                  ) {
+                      Box(
+                          Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(SoftLavender),
+                          contentAlignment = Alignment.Center
+                      ) { Icon(Icons.Default.InsertDriveFile, null, tint = RoyalBlue) }
+                      Spacer(Modifier.width(12.dp))
+                      Column(Modifier.weight(1f)) {
+                          Text(
+                              file.fileName, fontWeight = FontWeight.SemiBold,
+                              maxLines = 1, color = TextPrimary
+                          )
+                          Text(
+                              "${formatSize(file.size)}${file.mimeType?.let { " • $it" } ?: ""}",
+                              fontSize = 12.sp, color = TextSecondary, maxLines = 1
+                          )
+                      }
+                      IconButton(onClick = onDownload) {
+                          Icon(Icons.Default.Download, null, tint = AccentCyan)
+                      }
+                  }
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/presentation/screens/settings/SettingsScreen.kt": r"""
+          package com.tdm.app.presentation.screens.settings
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.material3.Text
+          import androidx.compose.runtime.Composable
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import com.tdm.app.presentation.theme.*
+
+          @Composable
+          fun SettingsScreen() {
+              Column(Modifier.fillMaxSize().background(SoftLavender).padding(20.dp)) {
+                  Text("Settings", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                  Spacer(Modifier.height(16.dp))
+                  Text("• API ID / API Hash", color = TextSecondary)
+                  Text("• WiFi-only download", color = TextSecondary)
+                  Text("• Concurrent limit", color = TextSecondary)
+                  Text("• Storage cleanup", color = TextSecondary)
+                  Text("• Logout", color = TextSecondary)
+              }
+          }
+          """,
+
+          "app/src/main/java/com/tdm/app/service/DownloadForegroundService.kt": r"""
+          package com.tdm.app.service
+
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.content.Intent
+          import android.os.IBinder
+          import androidx.core.app.NotificationCompat
+          import androidx.lifecycle.LifecycleService
+          import androidx.lifecycle.lifecycleScope
+          import com.tdm.app.R
+          import com.tdm.app.data.local.DownloadDao
+          import com.tdm.app.domain.model.DownloadStatus
+          import dagger.hilt.android.AndroidEntryPoint
+          import kotlinx.coroutines.flow.collectLatest
+          import kotlinx.coroutines.launch
+          import javax.inject.Inject
+
+          @AndroidEntryPoint
+          class DownloadForegroundService : LifecycleService() {
+              @Inject lateinit var dao: DownloadDao
+              private val channelId = "tdm_download"
+              private val notifId = 1001
+
+              override fun onCreate() {
+                  super.onCreate()
+                  val nm = getSystemService(NotificationManager::class.java)
+                  nm.createNotificationChannel(
+                      NotificationChannel(channelId, "Downloads", NotificationManager.IMPORTANCE_LOW)
+                  )
+
+                  lifecycleScope.launch {
+                      dao.observeAll().collectLatest { list ->
+                          val active = list.filter {
+                              it.status == DownloadStatus.DOWNLOADING.name || it.status == DownloadStatus.QUEUED.name
+                          }
+                          if (active.isEmpty()) {
+                              stopForeground(STOP_FOREGROUND_REMOVE)
+                              stopSelf()
+                              return@collectLatest
+                          }
+                          val current = active.first()
+                          val pct = if (current.totalSize > 0)
+                              ((current.downloadedSize * 100) / current.totalSize).toInt() else 0
+                          val notif = NotificationCompat.Builder(this@DownloadForegroundService, channelId)
+                              .setSmallIcon(R.drawable.ic_download)
+                              .setContentTitle("TDM — ${active.size} download(s)")
+                              .setContentText(current.fileName)
+                              .setProgress(100, pct, false)
+                              .setOngoing(true)
+                              .setOnlyAlertOnce(true)
+                              .build()
+                          startForeground(notifId, notif)
+                      }
+                  }
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  super.onStartCommand(intent, flags, startId)
+                  return START_STICKY
+              }
+
+              override fun onBind(intent: Intent): IBinder? = super.onBind(intent)
+          }
+          """,
+          }
+
+          for path, content in files.items():
+              os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(textwrap.dedent(content).lstrip("\n"))
+
+          print(f"✅ Generated {len(files)} files")
+          ___PY___
+
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TelegramDownloadManager-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
