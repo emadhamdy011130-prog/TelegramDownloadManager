@@ -26,12 +26,29 @@ jobs:
       - name: Generate project files
         run: |
           set -euo pipefail
-          python3 << '___PY___'
-          import os, textwrap
 
-          files = {
+          mkdir -p app/src/main/java/com/tdm/app/di
+          mkdir -p app/src/main/java/com/tdm/app/data/local
+          mkdir -p app/src/main/java/com/tdm/app/data/prefs
+          mkdir -p app/src/main/java/com/tdm/app/data/tdlib
+          mkdir -p app/src/main/java/com/tdm/app/data/repository
+          mkdir -p app/src/main/java/com/tdm/app/domain/model
+          mkdir -p app/src/main/java/com/tdm/app/domain/repository
+          mkdir -p app/src/main/java/com/tdm/app/domain/usecase
+          mkdir -p app/src/main/java/com/tdm/app/presentation/theme
+          mkdir -p app/src/main/java/com/tdm/app/presentation/components
+          mkdir -p app/src/main/java/com/tdm/app/presentation/navigation
+          mkdir -p app/src/main/java/com/tdm/app/presentation/screens/auth
+          mkdir -p app/src/main/java/com/tdm/app/presentation/screens/dashboard
+          mkdir -p app/src/main/java/com/tdm/app/presentation/screens/downloads
+          mkdir -p app/src/main/java/com/tdm/app/presentation/screens/chats
+          mkdir -p app/src/main/java/com/tdm/app/presentation/screens/settings
+          mkdir -p app/src/main/java/com/tdm/app/service
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p gradle
 
-          "settings.gradle.kts": r"""
+          cat > settings.gradle.kts << 'EOF'
           pluginManagement {
               repositories { google(); mavenCentral(); gradlePluginPortal() }
           }
@@ -44,9 +61,9 @@ jobs:
           }
           rootProject.name = "TelegramDownloadManager"
           include(":app")
-          """,
+          EOF
 
-          "build.gradle.kts": r"""
+          cat > build.gradle.kts << 'EOF'
           plugins {
               alias(libs.plugins.android.app) apply false
               alias(libs.plugins.kotlin.android) apply false
@@ -54,18 +71,18 @@ jobs:
               alias(libs.plugins.ksp) apply false
               alias(libs.plugins.hilt) apply false
           }
-          """,
+          EOF
 
-          "gradle.properties": r"""
+          cat > gradle.properties << 'EOF'
           org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
           org.gradle.parallel=true
           org.gradle.caching=true
           android.useAndroidX=true
           android.nonTransitiveRClass=true
           kotlin.code.style=official
-          """,
+          EOF
 
-          "gradle/libs.versions.toml": r"""
+          cat > gradle/libs.versions.toml << 'EOF'
           [versions]
           agp = "8.5.2"
           kotlin = "2.0.20"
@@ -112,9 +129,9 @@ jobs:
           kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
           ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
           hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
-          """,
+          EOF
 
-          ".gitignore": r"""
+          cat > .gitignore << 'EOF'
           *.iml
           .gradle/
           /local.properties
@@ -127,15 +144,15 @@ jobs:
           local.properties
           *.jks
           *.keystore
-          """,
+          EOF
 
-          "README.md": r"""
+          cat > README.md << 'EOF'
           # Telegram Download Manager (TDM)
 
           Professional Telegram file downloader — Kotlin + Compose + TDLib.
-          """,
+          EOF
 
-          "app/build.gradle.kts": r"""
+          cat > app/build.gradle.kts << 'EOF'
           plugins {
               alias(libs.plugins.android.app)
               alias(libs.plugins.kotlin.android)
@@ -205,15 +222,15 @@ jobs:
               implementation(libs.datastore)
               implementation(libs.security)
           }
-          """,
+          EOF
 
-          "app/proguard-rules.pro": r"""
+          cat > app/proguard-rules.pro << 'EOF'
           -keep class org.drinkless.tdlib.** { *; }
           -keep class com.tdm.app.data.tdlib.** { *; }
           -dontwarn org.drinkless.**
-          """,
+          EOF
 
-          "app/src/main/AndroidManifest.xml": r"""
+          cat > app/src/main/AndroidManifest.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -248,42 +265,42 @@ jobs:
                       android:foregroundServiceType="dataSync" />
               </application>
           </manifest>
-          """,
+          EOF
 
-          "app/src/main/res/values/colors.xml": r"""
+          cat > app/src/main/res/values/colors.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
               <color name="royal_blue">#1A1BA8</color>
               <color name="soft_lavender">#F3F5FC</color>
               <color name="accent_cyan">#26C6DA</color>
           </resources>
-          """,
+          EOF
 
-          "app/src/main/res/values/strings.xml": r"""
+          cat > app/src/main/res/values/strings.xml << 'EOF'
           <resources>
               <string name="app_name">TDM — Telegram Downloader</string>
           </resources>
-          """,
+          EOF
 
-          "app/src/main/res/values/themes.xml": r"""
+          cat > app/src/main/res/values/themes.xml << 'EOF'
           <resources xmlns:tools="http://schemas.android.com/tools">
               <style name="Theme.TDM" parent="android:Theme.Material.Light.NoActionBar">
                   <item name="android:statusBarColor" tools:targetApi="l">@color/royal_blue</item>
                   <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
               </style>
           </resources>
-          """,
+          EOF
 
-          "app/src/main/res/drawable/ic_download.xml": r"""
+          cat > app/src/main/res/drawable/ic_download.xml << 'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp" android:height="108dp"
               android:viewportWidth="108" android:viewportHeight="108">
               <path android:fillColor="#1A1BA8" android:pathData="M0,0h108v108h-108z"/>
               <path android:fillColor="#FFFFFF" android:pathData="M50,25 h8 v35 h8 l-12,15 l-12,-15 h8 z M35,78 h38 v6 h-38 z"/>
           </vector>
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/TdmApplication.kt": r"""
+          cat > app/src/main/java/com/tdm/app/TdmApplication.kt << 'EOF'
           package com.tdm.app
 
           import android.app.Application
@@ -291,9 +308,9 @@ jobs:
 
           @HiltAndroidApp
           class TdmApplication : Application()
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/MainActivity.kt": r"""
+          cat > app/src/main/java/com/tdm/app/MainActivity.kt << 'EOF'
           package com.tdm.app
 
           import android.os.Bundle
@@ -319,9 +336,9 @@ jobs:
                   setContent { TDMTheme { AppNav() } }
               }
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/di/AppModule.kt": r"""
+          cat > app/src/main/java/com/tdm/app/di/AppModule.kt << 'EOF'
           package com.tdm.app.di
 
           import android.content.Context
@@ -346,9 +363,9 @@ jobs:
 
               @Provides fun provideDao(db: AppDatabase): DownloadDao = db.downloadDao()
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/di/RepositoryModule.kt": r"""
+          cat > app/src/main/java/com/tdm/app/di/RepositoryModule.kt << 'EOF'
           package com.tdm.app.di
 
           import com.tdm.app.data.repository.DownloadRepositoryImpl
@@ -365,9 +382,9 @@ jobs:
               @Binds @Singleton
               abstract fun bindDownloadRepo(impl: DownloadRepositoryImpl): DownloadRepository
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/data/local/AppDatabase.kt": r"""
+          cat > app/src/main/java/com/tdm/app/data/local/AppDatabase.kt << 'EOF'
           package com.tdm.app.data.local
 
           import androidx.room.Database
@@ -377,9 +394,9 @@ jobs:
           abstract class AppDatabase : RoomDatabase() {
               abstract fun downloadDao(): DownloadDao
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/data/local/DownloadEntity.kt": r"""
+          cat > app/src/main/java/com/tdm/app/data/local/DownloadEntity.kt << 'EOF'
           package com.tdm.app.data.local
 
           import androidx.room.Entity
@@ -400,9 +417,9 @@ jobs:
               val localPath: String? = null,
               val createdAt: Long
           )
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/data/local/DownloadDao.kt": r"""
+          cat > app/src/main/java/com/tdm/app/data/local/DownloadDao.kt << 'EOF'
           package com.tdm.app.data.local
 
           import androidx.room.Dao
@@ -438,9 +455,9 @@ jobs:
               @Query("DELETE FROM downloads WHERE id = :id")
               suspend fun delete(id: Long)
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/data/prefs/AuthPrefs.kt": r"""
+          cat > app/src/main/java/com/tdm/app/data/prefs/AuthPrefs.kt << 'EOF'
           package com.tdm.app.data.prefs
 
           import android.content.Context
@@ -473,9 +490,9 @@ jobs:
                   return id to hash
               }
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/data/tdlib/AuthState.kt": r"""
+          cat > app/src/main/java/com/tdm/app/data/tdlib/AuthState.kt << 'EOF'
           package com.tdm.app.data.tdlib
 
           sealed class AuthState {
@@ -487,9 +504,9 @@ jobs:
               object Ready : AuthState()
               data class Error(val message: String) : AuthState()
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/data/tdlib/TdLibManager.kt": r"""
+          cat > app/src/main/java/com/tdm/app/data/tdlib/TdLibManager.kt << 'EOF'
           package com.tdm.app.data.tdlib
 
           import android.content.Context
@@ -644,9 +661,9 @@ jobs:
                   chatCache.clear()
               }
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/data/repository/DownloadRepositoryImpl.kt": r"""
+          cat > app/src/main/java/com/tdm/app/data/repository/DownloadRepositoryImpl.kt << 'EOF'
           package com.tdm.app.data.repository
 
           import com.tdm.app.data.local.DownloadDao
@@ -683,9 +700,9 @@ jobs:
               override suspend fun cancel(id: Long) = dao.updateStatus(id, "CANCELLED")
               override suspend fun delete(id: Long) = dao.delete(id)
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/domain/model/DownloadTask.kt": r"""
+          cat > app/src/main/java/com/tdm/app/domain/model/DownloadTask.kt << 'EOF'
           package com.tdm.app.domain.model
 
           data class DownloadTask(
@@ -710,9 +727,9 @@ jobs:
               downloadedSize, speedBps, etaSeconds,
               DownloadStatus.valueOf(status), localPath, createdAt
           )
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/domain/model/FileItem.kt": r"""
+          cat > app/src/main/java/com/tdm/app/domain/model/FileItem.kt << 'EOF'
           package com.tdm.app.domain.model
 
           data class FileItem(
@@ -726,9 +743,9 @@ jobs:
           ) {
               val stableTaskId: Long get() = uniqueId.hashCode().toLong() and 0x7FFFFFFFL
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/domain/repository/DownloadRepository.kt": r"""
+          cat > app/src/main/java/com/tdm/app/domain/repository/DownloadRepository.kt << 'EOF'
           package com.tdm.app.domain.repository
 
           import com.tdm.app.domain.model.DownloadTask
@@ -742,9 +759,9 @@ jobs:
               suspend fun cancel(id: Long)
               suspend fun delete(id: Long)
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/domain/usecase/DownloadQueueManager.kt": r"""
+          cat > app/src/main/java/com/tdm/app/domain/usecase/DownloadQueueManager.kt << 'EOF'
           package com.tdm.app.domain.usecase
 
           import com.tdm.app.data.local.DownloadDao
@@ -821,9 +838,9 @@ jobs:
                   }
               }
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/domain/usecase/EnqueueDownloadUseCase.kt": r"""
+          cat > app/src/main/java/com/tdm/app/domain/usecase/EnqueueDownloadUseCase.kt << 'EOF'
           package com.tdm.app.domain.usecase
 
           import android.content.Context
@@ -859,9 +876,9 @@ jobs:
                   )
               }
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/presentation/theme/Color.kt": r"""
+          cat > app/src/main/java/com/tdm/app/presentation/theme/Color.kt << 'EOF'
           package com.tdm.app.presentation.theme
 
           import androidx.compose.ui.graphics.Color
@@ -875,17 +892,17 @@ jobs:
           val AccentGreen = Color(0xFF4CAF50)
           val TextPrimary = Color(0xFF1B1B2F)
           val TextSecondary = Color(0xFF7A7E9B)
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/presentation/theme/Type.kt": r"""
+          cat > app/src/main/java/com/tdm/app/presentation/theme/Type.kt << 'EOF'
           package com.tdm.app.presentation.theme
 
           import androidx.compose.material3.Typography
 
           val AppTypography = Typography()
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/presentation/theme/Theme.kt": r"""
+          cat > app/src/main/java/com/tdm/app/presentation/theme/Theme.kt << 'EOF'
           package com.tdm.app.presentation.theme
 
           import androidx.compose.material3.MaterialTheme
@@ -905,9 +922,9 @@ jobs:
           fun TDMTheme(content: @Composable () -> Unit) {
               MaterialTheme(colorScheme = Colors, typography = AppTypography, content = content)
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/presentation/components/CurvedBottomBar.kt": r"""
+          cat > app/src/main/java/com/tdm/app/presentation/components/CurvedBottomBar.kt << 'EOF'
           package com.tdm.app.presentation.components
 
           import androidx.compose.foundation.Canvas
@@ -967,9 +984,9 @@ jobs:
                   }
               }
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/presentation/components/DownloadCard.kt": r"""
+          cat > app/src/main/java/com/tdm/app/presentation/components/DownloadCard.kt << 'EOF'
           package com.tdm.app.presentation.components
 
           import androidx.compose.foundation.background
@@ -1036,9 +1053,9 @@ jobs:
                   }
               }
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/presentation/navigation/AppNav.kt": r"""
+          cat > app/src/main/java/com/tdm/app/presentation/navigation/AppNav.kt << 'EOF'
           package com.tdm.app.presentation.navigation
 
           import androidx.compose.foundation.layout.Box
@@ -1094,9 +1111,9 @@ jobs:
                   }
               }
           }
-          """,
+          EOF
 
-          "app/src/main/java/com/tdm/app/presentation/screens/auth/AuthViewModel.kt": r"""
+          cat > app/src/main/java/com/tdm/app/presentation/screens/auth/AuthViewModel.kt << 'EOF'
           package com.tdm.app.presentation.screens.auth
 
           import androidx.lifecycle.ViewModel
@@ -1130,33 +1147,4 @@ jobs:
               }
               fun sendPhone(phone: String) = tdLib.sendPhone(phone)
               fun sendCode(code: String) = tdLib.sendCode(code)
-              fun sendPassword(pwd: String) = tdLib.sendPassword(pwd)
-          }
-          """,
-
-          "app/src/main/java/com/tdm/app/presentation/screens/auth/AuthScreen.kt": r"""
-          package com.tdm.app.presentation.screens.auth
-
-          import androidx.compose.foundation.background
-          import androidx.compose.foundation.layout.*
-          import androidx.compose.foundation.text.KeyboardOptions
-          import androidx.compose.material3.*
-          import androidx.compose.runtime.*
-          import androidx.compose.ui.Alignment
-          import androidx.compose.ui.Modifier
-          import androidx.compose.ui.graphics.Color
-          import androidx.compose.ui.text.input.KeyboardType
-          import androidx.compose.ui.text.input.PasswordVisualTransformation
-          import androidx.compose.ui.unit.dp
-          import androidx.compose.ui.unit.sp
-          import androidx.hilt.navigation.compose.hiltViewModel
-          import com.tdm.app.data.tdlib.AuthState
-          import com.tdm.app.presentation.theme.AccentCyan
-          import com.tdm.app.presentation.theme.RoyalBlue
-
-          @Composable
-          fun AuthScreen(onReady: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
-              var apiId by remember { mutableStateOf("") }
-              var apiHash by remember { mutableStateOf("") }
-              var phone by remember { mutableStateOf("") }
   
